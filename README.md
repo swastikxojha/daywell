@@ -7,7 +7,7 @@ Daywell is a personal planner with a Flutter Android and web client and a Python
 1. Start the API in PowerShell:
 
    ```powershell
-   cd E:\VSCODE\Projects\Reminder\backend
+   cd backend
    .\run.ps1
    ```
 
@@ -16,8 +16,8 @@ Daywell is a personal planner with a Flutter Android and web client and a Python
 2. In a second PowerShell window, run Flutter in Chrome:
 
    ```powershell
-   cd E:\VSCODE\Projects\Reminder\client
-   C:\src\flutter\bin\flutter.bat run -d chrome
+   cd client
+   flutter run -d chrome
    ```
 
    Android emulators connect to the API at `10.0.2.2:8000`. To run an emulator, use `flutter devices` to find its ID, then run `flutter run -d <emulator-id>`.
@@ -31,7 +31,8 @@ The local SQLite database is `backend/daywell.db`. Make a consistent snapshot ba
 Build a development APK:
 
 ```powershell
-C:\src\flutter\bin\flutter.bat build apk --debug
+cd client
+flutter build apk --debug
 ```
 
 Output: `client\build\app\outputs\flutter-apk\app-debug.apk`.
@@ -39,7 +40,7 @@ Output: `client\build\app\outputs\flutter-apk\app-debug.apk`.
 For a release APK, configure Android signing in `client/android/app/build.gradle.kts` and point the build at the deployed HTTPS API:
 
 ```powershell
-C:\src\flutter\bin\flutter.bat build apk --release --dart-define=API_BASE_URL=https://planner.example.com
+flutter build apk --release --dart-define=API_BASE_URL=https://planner.example.com
 ```
 
 ## Deploy the web app and API
