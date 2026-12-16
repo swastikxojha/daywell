@@ -1,0 +1,5 @@
+fastapi>=0.141,<1
+uvicorn[standard]>=0.54,<1
+pydantic>=2.13,<3
+email-validator>=2.3,<3
+python-dotenv>=1.1,<2

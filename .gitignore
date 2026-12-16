@@ -1,0 +1,17 @@
+backend/.venv/
+backend/.env
+backend/daywell.db*
+backend/backups/
+backend/**/__pycache__/
+backend/.pytest_cache/
+.env.production
+client/.dart_tool/
+client/build/
+client/.flutter-plugins*
+client/android/local.properties
+client/android/.gradle/
+client/android/app/debug/
+client/android/app/profile/
+client/android/app/release/
+*.jks
+*.keystore
