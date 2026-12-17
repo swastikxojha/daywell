@@ -7,6 +7,7 @@ backend/.pytest_cache/
 .env.production
 .env.personal
 /backups/
+/runtime/
 client/.dart_tool/
 client/build/
 client/.flutter-plugins*

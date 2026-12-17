@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 APP_DIR = Path(__file__).resolve().parent.parent
@@ -614,3 +615,8 @@ def delete_account(data: DeleteAccount, session: Session = Depends(current_sessi
             raise HTTPException(401, "Password is incorrect")
         con.execute("DELETE FROM users WHERE id=?", (session.user_id,))
     return Response(status_code=204)
+
+
+WEB_DIR_VALUE = os.getenv("DAYWELL_WEB_DIR")
+if WEB_DIR_VALUE and Path(WEB_DIR_VALUE).is_dir():
+    app.mount("/", StaticFiles(directory=WEB_DIR_VALUE, html=True), name="web")
