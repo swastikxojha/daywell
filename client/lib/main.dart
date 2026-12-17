@@ -742,18 +742,41 @@ class PlannerPage extends StatefulWidget {
 class _PlannerPageState extends State<PlannerPage> {
   List<Map<String, dynamic>> data = [];
   bool busy = true;
+  bool _loading = false;
   String? error;
+  String? notificationError;
+  int? pendingReminderCount;
+  DateTime clockNow = DateTime.now();
+  DateTime? lastNotificationRetry;
   int tab = 0;
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime selected = DateTime.now();
   Timer? webTimer;
   Timer? syncTimer;
+  Timer? clockTimer;
   final Set<String> webFired = {};
   final Set<String> activeMissedPrompts = {};
   final tabs = const ['Today', 'Calendar', 'Routines', 'Progress'];
   @override
   void initState() {
     super.initState();
+    clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final now = DateTime.now();
+      final oldDay = DateTime(clockNow.year, clockNow.month, clockNow.day);
+      final newDay = DateTime(now.year, now.month, now.day);
+      setState(() {
+        clockNow = now;
+        if (tab == 0 &&
+            oldDay != newDay &&
+            selected.year == oldDay.year &&
+            selected.month == oldDay.month &&
+            selected.day == oldDay.day) {
+          selected = now;
+          month = DateTime(now.year, now.month);
+        }
+      });
+    });
     if (kIsWeb) {
       webTimer = Timer.periodic(
         const Duration(seconds: 20),
@@ -770,11 +793,13 @@ class _PlannerPageState extends State<PlannerPage> {
   void dispose() {
     webTimer?.cancel();
     syncTimer?.cancel();
+    clockTimer?.cancel();
     super.dispose();
   }
 
   Future<void> load({bool quiet = false}) async {
-    if (busy && quiet) return;
+    if (_loading || (busy && quiet)) return;
+    _loading = true;
     if (!quiet) {
       setState(() {
         busy = true;
@@ -796,6 +821,7 @@ class _PlannerPageState extends State<PlannerPage> {
         });
       }
     } catch (e) {
+      _loading = false;
       if (e is ApiException && e.statusCode == 401) {
         await widget.onSignOut();
         return;
@@ -808,6 +834,7 @@ class _PlannerPageState extends State<PlannerPage> {
       }
       return;
     }
+    _loading = false;
     for (final id in prompts) {
       if (mounted) await _promptDependents(id);
     }
@@ -815,7 +842,92 @@ class _PlannerPageState extends State<PlannerPage> {
       for (final item in data.where(
         (item) => ['alarm', 'routine'].contains(item['kind']),
       )) {
-        await _schedule(item);
+        try {
+          await _schedule(item);
+        } catch (e) {
+          notificationError = e.toString().replaceFirst('Exception: ', '');
+        }
+      }
+    }
+    if (!kIsWeb) await _refreshNotificationStatus(retryIfEmpty: !changed);
+  }
+
+  Future<void> _refreshNotificationStatus({bool retryIfEmpty = false}) async {
+    final targets = data.where((item) {
+      if (!['alarm', 'routine'].contains(item['kind'])) return false;
+      final payload = item['payload'] as Map<String, dynamic>;
+      if (payload['paused'] == true) return false;
+      final target = _windowsDesktop ? 'laptop' : 'mobile';
+      return List<String>.from(payload['notifyOn'] ?? ['mobile', 'laptop'])
+          .contains(target);
+    }).toList();
+    final retryDue =
+        lastNotificationRetry == null ||
+        DateTime.now().difference(lastNotificationRetry!) >=
+            const Duration(minutes: 2);
+    try {
+      var pending = await notifications.pendingNotificationRequests();
+      if (retryIfEmpty && targets.isNotEmpty && pending.isEmpty && retryDue) {
+        lastNotificationRetry = DateTime.now();
+        for (final item in targets) {
+          try {
+            await _schedule(item);
+          } catch (e) {
+            notificationError = e.toString().replaceFirst('Exception: ', '');
+          }
+        }
+        pending = await notifications.pendingNotificationRequests();
+      }
+      if (mounted) {
+        setState(() {
+          pendingReminderCount = pending.length;
+          if (pending.isNotEmpty) notificationError = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          notificationError = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _sendTestNotification() async {
+    try {
+      await notifications.show(
+        id: 2147480999,
+        title: 'Daywell test reminder',
+        body: 'Notifications are working on this device.',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'daywell-test',
+            'Daywell notification test',
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
+          windows: WindowsNotificationDetails(),
+        ),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Test notification sent. Check the notification area.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not send a test notification: '
+              '${e.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
+        );
       }
     }
   }
@@ -1533,7 +1645,8 @@ class _PlannerPageState extends State<PlannerPage> {
                         WebFlutterLocalNotificationsPlugin
                       >();
                   if (web != null &&
-                      web.permissionStatus != WebNotificationPermission.granted) {
+                      web.permissionStatus !=
+                          WebNotificationPermission.granted) {
                     await web.requestNotificationsPermission();
                   }
                 }
@@ -1824,7 +1937,7 @@ class _PlannerPageState extends State<PlannerPage> {
     ],
   );
   Widget _today() {
-    final day = DateFormat('EEEE, MMMM d').format(DateTime.now());
+    final day = DateFormat('EEEE, MMMM d').format(clockNow);
     final tasks = todayItems
         .where((i) => ['task', 'event', 'alarm'].contains(i['kind']))
         .toList();
@@ -1845,22 +1958,13 @@ class _PlannerPageState extends State<PlannerPage> {
               day,
               style: const TextStyle(color: moss, fontWeight: FontWeight.w700),
             ),
-            StreamBuilder<DateTime>(
-              stream: Stream<DateTime>.periodic(
-                const Duration(seconds: 30),
-                (_) => DateTime.now(),
-              ),
-              initialData: DateTime.now(),
-              builder: (_, snapshot) => Text(
-                DateFormat('h:mm a').format(snapshot.data ?? DateTime.now()),
-                style: const TextStyle(
-                  color: moss,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+            Text(
+              DateFormat('h:mm:ss a').format(clockNow),
+              style: const TextStyle(color: moss, fontWeight: FontWeight.w800),
             ),
           ],
         ),
+        if (!kIsWeb) ...[const SizedBox(height: 10), _notificationStatus()],
         const SizedBox(height: 7),
         const Text(
           'A day with intention.',
@@ -1898,6 +2002,83 @@ class _PlannerPageState extends State<PlannerPage> {
           ...dueRoutines.map(_routineCard),
         ],
       ],
+    );
+  }
+
+  Widget _notificationStatus() {
+    final target = _windowsDesktop ? 'laptop' : 'mobile';
+    final activeCount = data.where((item) {
+      if (!['alarm', 'routine'].contains(item['kind'])) return false;
+      final payload = item['payload'] as Map<String, dynamic>;
+      return payload['paused'] != true &&
+          List<String>.from(payload['notifyOn'] ?? ['mobile', 'laptop'])
+              .contains(target);
+    }).length;
+    final message = notificationError != null
+        ? 'Reminder scheduling needs attention: $notificationError'
+        : pendingReminderCount == null
+        ? 'Checking reminders on this device…'
+        : activeCount == 0
+        ? 'No active reminders are set to notify on this device.'
+        : pendingReminderCount == 0
+        ? 'No upcoming reminders are queued on this device.'
+        : '$activeCount active reminders · $pendingReminderCount upcoming alerts queued';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: notificationError != null || pendingReminderCount == 0
+            ? const Color(0xFFFFF1E6)
+            : const Color(0xFFE7EDE6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            notificationError != null || pendingReminderCount == 0
+                ? Icons.notifications_off_outlined
+                : Icons.notifications_active_outlined,
+            size: 18,
+            color: moss,
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: 12))),
+          if (activeCount > 0 &&
+              (pendingReminderCount == 0 || notificationError != null))
+            TextButton(
+              onPressed: () async {
+                lastNotificationRetry = null;
+                notificationError = null;
+                for (final item in data.where((item) {
+                  if (!['alarm', 'routine'].contains(item['kind'])) {
+                    return false;
+                  }
+                  final payload = item['payload'] as Map<String, dynamic>;
+                  return payload['paused'] != true &&
+                      List<String>.from(
+                        payload['notifyOn'] ?? ['mobile', 'laptop'],
+                      ).contains(target);
+                })) {
+                  try {
+                    await _schedule(item);
+                  } catch (e) {
+                    notificationError = e.toString().replaceFirst(
+                      'Exception: ',
+                      '',
+                    );
+                  }
+                }
+                await _refreshNotificationStatus(retryIfEmpty: true);
+              },
+              child: const Text('Retry'),
+            ),
+          IconButton(
+            tooltip: 'Send test notification',
+            onPressed: _sendTestNotification,
+            icon: const Icon(Icons.notifications_active_outlined, size: 18),
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
+      ),
     );
   }
 
