@@ -6,7 +6,8 @@ services:
     restart: unless-stopped
     env_file: .env.personal
     environment:
-      APP_ENV: production
+      APP_ENV: development
+      SMTP_HOST: ""
       DAYWELL_DB: /data/daywell.db
     volumes:
       - daywell-data:/data

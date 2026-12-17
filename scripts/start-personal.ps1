@@ -55,13 +55,6 @@ $envValues = @{}
 foreach ($line in $lines) {
     if ($line -match '^([^#=]+)=(.*)$') { $envValues[$matches[1]] = $matches[2] }
 }
-if (-not $envValues['SMTP_HOST'] -or $envValues['SMTP_HOST'] -eq 'smtp.example.com' -or
-    -not $envValues['SMTP_USER'] -or $envValues['SMTP_USER'] -eq 'mailer@example.com' -or
-    -not $envValues['SMTP_PASSWORD'] -or $envValues['SMTP_PASSWORD'] -eq 'replace-with-mail-provider-password' -or
-    -not $envValues['SMTP_FROM'] -or $envValues['SMTP_FROM'] -eq 'Daywell <mailer@example.com>') {
-    Write-Warning "SMTP is not fully configured in $envPath. Daywell can start, but account verification and password recovery won't work until you add a working SMTP password and sender settings."
-}
-
 & docker info *> $null
 if ($LASTEXITCODE -ne 0) {
     throw 'Docker Desktop is not running. Start Docker Desktop and run this script again.'
