@@ -64,6 +64,14 @@ flutter:
   assets:
     - assets/daywell.ico
 
+# The native tray/window APIs are only used by the Windows desktop build.
+# Keep their native support library out of Android packages.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms:
+        - android
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

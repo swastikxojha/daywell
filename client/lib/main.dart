@@ -217,7 +217,7 @@ class Api {
       'id': item['id'],
       'kind': item['kind'],
       'payload': item['payload'],
-      if (baseUpdatedAt != null) 'baseUpdatedAt': baseUpdatedAt,
+      'baseUpdatedAt': ?baseUpdatedAt,
     };
     return _send(
       'PUT',
@@ -330,10 +330,11 @@ class _SessionGateState extends State<SessionGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading)
+    if (loading) {
       return const Scaffold(
         body: Center(child: CircularProgressIndicator(color: moss)),
       );
+    }
     return email == null
         ? AuthPage(api: api, onSignedIn: _signedIn)
         : PlannerPage(api: api, email: email!, onSignOut: _signOut);
@@ -369,11 +370,12 @@ class _AuthPageState extends State<AuthPage> {
           address,
           result['development_code'] as String?,
         );
-        if (session != null)
+        if (session != null) {
           await widget.onSignedIn(
             session['access_token'] as String,
             session['email'] as String,
           );
+        }
       } else {
         final result = await widget.api.auth('login', address, password.text);
         await widget.onSignedIn(
@@ -393,11 +395,12 @@ class _AuthPageState extends State<AuthPage> {
             email.text.trim(),
             resent['development_code'] as String?,
           );
-          if (session != null)
+          if (session != null) {
             await widget.onSignedIn(
               session['access_token'] as String,
               session['email'] as String,
             );
+          }
         } catch (verificationError) {
           if (mounted) setState(() => error = verificationError.toString());
         }
@@ -458,9 +461,10 @@ class _AuthPageState extends State<AuthPage> {
                 );
                 if (ctx.mounted) Navigator.pop(ctx, session);
               } catch (e) {
-                if (ctx.mounted)
+                if (ctx.mounted) {
                   ScaffoldMessenger.of(ctx)
                       .showSnackBar(SnackBar(content: Text(e.toString())));
+                }
               }
             },
             child: const Text('Verify'),
@@ -489,8 +493,9 @@ class _AuthPageState extends State<AuthPage> {
         body: {'email': address},
       );
       if (!mounted) return;
-      if (result['development_code'] != null)
+      if (result['development_code'] != null) {
         code.text = result['development_code'] as String;
+      }
       final changed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -543,9 +548,10 @@ class _AuthPageState extends State<AuthPage> {
                   );
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (e) {
-                  if (ctx.mounted)
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx)
                         .showSnackBar(SnackBar(content: Text(e.toString())));
+                  }
                 }
               },
               child: const Text('Update password'),
@@ -553,13 +559,15 @@ class _AuthPageState extends State<AuthPage> {
           ],
         ),
       );
-      if (changed == true && mounted)
+      if (changed == true && mounted) {
         setState(
           () => error = 'Password updated. Sign in with your new password.',
         );
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -746,11 +754,12 @@ class _PlannerPageState extends State<PlannerPage> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb)
+    if (kIsWeb) {
       webTimer = Timer.periodic(
         const Duration(seconds: 20),
         (_) => _checkWebReminders(),
       );
+    }
     syncTimer = Timer.periodic(const Duration(seconds: 25), (_) {
       if (mounted && !busy) load(quiet: true);
     });
@@ -766,11 +775,12 @@ class _PlannerPageState extends State<PlannerPage> {
 
   Future<void> load({bool quiet = false}) async {
     if (busy && quiet) return;
-    if (!quiet)
+    if (!quiet) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     List<String> prompts = [];
     var changed = false;
     try {
@@ -779,21 +789,23 @@ class _PlannerPageState extends State<PlannerPage> {
       prompts = List<String>.from(result['pendingPrompts'] ?? []);
       changed = jsonEncode(data) != jsonEncode(next);
       data = next;
-      if (mounted)
+      if (mounted) {
         setState(() {
           busy = false;
           error = null;
         });
+      }
     } catch (e) {
       if (e is ApiException && e.statusCode == 401) {
         await widget.onSignOut();
         return;
       }
-      if (!quiet && mounted)
+      if (!quiet && mounted) {
         setState(() {
           busy = false;
           error = e.toString().replaceFirst('Exception: ', '');
         });
+      }
       return;
     }
     for (final id in prompts) {
@@ -844,8 +856,9 @@ class _PlannerPageState extends State<PlannerPage> {
       if (e.statusCode != 409 ||
           detail is! Map ||
           detail['current'] is! Map ||
-          existing == null)
+          existing == null) {
         rethrow;
+      }
       final remote = Map<String, dynamic>.from(detail['current'] as Map);
       if (!mounted) return;
       final keepLocal = await showDialog<bool>(
@@ -886,8 +899,9 @@ class _PlannerPageState extends State<PlannerPage> {
         data[index] = item;
       }
     });
-    if (kind == 'alarm' || (kind == 'routine' && payload['time'] != null))
+    if (kind == 'alarm' || (kind == 'routine' && payload['time'] != null)) {
       await _schedule(item, askExact: askExact);
+    }
     if (kind == 'routine') {
       final linked = routines.where(
         (routine) => List<String>.from(
@@ -906,8 +920,9 @@ class _PlannerPageState extends State<PlannerPage> {
       await widget.api.delete(id, baseUpdatedAt: item['updatedAt'] as int?);
     } on ApiException catch (e) {
       final detail = e.detail;
-      if (e.statusCode != 409 || detail is! Map || detail['current'] is! Map)
+      if (e.statusCode != 409 || detail is! Map || detail['current'] is! Map) {
         rethrow;
+      }
       final current = Map<String, dynamic>.from(detail['current'] as Map);
       if (!mounted) return;
       final deleteAnyway = await showDialog<bool>(
@@ -944,10 +959,11 @@ class _PlannerPageState extends State<PlannerPage> {
     try {
       await removeItem(item);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
+      }
     }
   }
 
@@ -984,8 +1000,9 @@ class _PlannerPageState extends State<PlannerPage> {
     if (item['kind'] == 'routine' && p['paused'] == true) return;
     final notificationTarget = windowsDesktop ? 'laptop' : 'mobile';
     if (!List<String>.from(p['notifyOn'] ?? ['mobile', 'laptop'])
-        .contains(notificationTarget))
+        .contains(notificationTarget)) {
       return;
+    }
     final value =
         (p['date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now()))
             as String;
@@ -1091,8 +1108,9 @@ class _PlannerPageState extends State<PlannerPage> {
         parts[0],
         parts[1],
       );
-      if (!firstCandidate.isAfter(now))
+      if (!firstCandidate.isAfter(now)) {
         firstCandidate = firstCandidate.add(const Duration(days: 1));
+      }
       var occurrence = 0;
       for (
         var offset = 0;
@@ -1121,34 +1139,38 @@ class _PlannerPageState extends State<PlannerPage> {
           WebFlutterLocalNotificationsPlugin
         >();
     if (web == null ||
-        web.permissionStatus != WebNotificationPermission.granted)
+        web.permissionStatus != WebNotificationPermission.granted) {
       return;
+    }
     for (final item in data.where(
       (item) => ['alarm', 'routine'].contains(item['kind']),
     )) {
       final p = item['payload'] as Map<String, dynamic>;
       if (!List<String>.from(p['notifyOn'] ?? ['mobile', 'laptop'])
               .contains('laptop') ||
-          p['time'] != time)
+          p['time'] != time) {
         continue;
+      }
       if (item['kind'] == 'routine' && p['paused'] == true) continue;
       if (item['kind'] == 'alarm') {
         final weekdays = List<int>.from(p['weekdays'] ?? []);
         if (weekdays.isEmpty
             ? p['date'] != date
-            : !weekdays.contains(now.weekday))
+            : !weekdays.contains(now.weekday)) {
           continue;
+        }
       } else if (!_routineDueOn(item, now)) {
         continue;
       }
       final key = '${item['id']}:$date:$time';
-      if (webFired.add(key))
+      if (webFired.add(key)) {
         await notifications.show(
           id: item['id'].hashCode,
           title: p['title'] as String? ?? 'Daywell reminder',
           body: p['note'] as String? ?? 'It’s time.',
           payload: item['id'] as String,
         );
+      }
     }
   }
 
@@ -1156,10 +1178,11 @@ class _PlannerPageState extends State<PlannerPage> {
     try {
       await _changeDone(item, done);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
+      }
     }
   }
 
@@ -1175,8 +1198,9 @@ class _PlannerPageState extends State<PlannerPage> {
       p['done'] = done;
     }
     await saveItem(item['kind'] as String, p, id: item['id'] as String);
-    if (item['kind'] == 'routine' && !done)
+    if (item['kind'] == 'routine' && !done) {
       await _promptDependents(item['id'] as String);
+    }
   }
 
   Future<void> _setRoutinePaused(Map<String, dynamic> item, bool paused) async {
@@ -1185,10 +1209,11 @@ class _PlannerPageState extends State<PlannerPage> {
     try {
       await saveItem('routine', payload, id: item['id'] as String);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
+      }
     }
   }
 
@@ -1248,10 +1273,11 @@ class _PlannerPageState extends State<PlannerPage> {
       }
       return true;
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
+      }
       return false;
     } finally {
       activeMissedPrompts.remove(routineId);
@@ -1507,18 +1533,20 @@ class _PlannerPageState extends State<PlannerPage> {
                         WebFlutterLocalNotificationsPlugin
                       >();
                   if (web != null &&
-                      web.permissionStatus != WebNotificationPermission.granted)
+                      web.permissionStatus != WebNotificationPermission.granted) {
                     await web.requestNotificationsPermission();
+                  }
                 }
                 if (kind == 'routine' &&
                     mode == 'dependency' &&
                     dependencies.isEmpty) {
-                  if (ctx.mounted)
+                  if (ctx.mounted) {
                     ScaffoldMessenger.of(ctx).showSnackBar(
                       const SnackBar(
                         content: Text('Choose at least one linked routine'),
                       ),
                     );
+                  }
                   return;
                 }
                 final p = <String, dynamic>{
@@ -1554,9 +1582,10 @@ class _PlannerPageState extends State<PlannerPage> {
                     askExact: kind == 'alarm' || kind == 'routine',
                   );
                 } catch (e) {
-                  if (mounted)
+                  if (mounted) {
                     ScaffoldMessenger.of(context)
                         .showSnackBar(SnackBar(content: Text(e.toString())));
+                  }
                 }
               },
               child: const Text('Save'),
@@ -1720,16 +1749,18 @@ class _PlannerPageState extends State<PlannerPage> {
             text: const JsonEncoder.withIndent('  ').convert(export),
           ),
         );
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Your account export was copied to the clipboard.'),
             ),
           );
+        }
       } catch (e) {
-        if (mounted)
+        if (mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(e.toString())));
+        }
       }
       return;
     }
@@ -1769,9 +1800,10 @@ class _PlannerPageState extends State<PlannerPage> {
       await widget.api.deleteAccount(password.text);
       await widget.onSignOut();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
