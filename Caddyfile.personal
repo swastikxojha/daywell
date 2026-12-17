@@ -1,0 +1,12 @@
+:80 {
+    encode zstd gzip
+
+    @api path /auth/* /items* /account/* /health /docs* /openapi.json
+    handle @api {
+        reverse_proxy api:8000
+    }
+
+    handle {
+        reverse_proxy web:80
+    }
+}

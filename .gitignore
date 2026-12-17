@@ -5,6 +5,8 @@ backend/backups/
 backend/**/__pycache__/
 backend/.pytest_cache/
 .env.production
+.env.personal
+/backups/
 client/.dart_tool/
 client/build/
 client/.flutter-plugins*

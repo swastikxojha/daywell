@@ -37,6 +37,46 @@ flutter build apk --debug
 
 Output: `client\build\app\outputs\flutter-apk\app-debug.apk`.
 
+## Private personal hosting from your Windows computer
+
+This mode keeps the API and SQLite database on your computer while letting your phone sync over the internet without exposing the app publicly or opening router ports. The host computer must stay powered on, awake, connected to the internet, and running Docker Desktop. Devices need Tailscale connected to the same personal tailnet.
+
+1. Install [Tailscale for Windows](https://tailscale.com/download/windows) on the host computer and [Tailscale for Android](https://tailscale.com/download/android) on your phone. Sign both into the same personal tailnet.
+2. In the Tailscale admin console, enable MagicDNS and HTTPS certificates. Tailscale Serve uses the host's private tailnet HTTPS name; HTTPS certificate names are published in certificate transparency logs, but access remains restricted to the tailnet.
+3. Install and start Docker Desktop. In its settings, enable **Start Docker Desktop when you sign in**.
+4. In a PowerShell window at the project root, run:
+
+   ```powershell
+   .\scripts\start-personal.ps1
+   ```
+
+   On first run, the script creates `.env.personal`, fills in the Tailscale hostname, and generates a private signing secret. Add working `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` values to `.env.personal` (for example, open it with `notepad .env.personal`), then run the script again. SMTP is needed for account verification and password recovery. This private environment file is ignored by Git.
+
+5. The script builds and starts the API and web app, binds the local gateway only to `127.0.0.1`, and configures Tailscale Serve. Open the printed `https://...ts.net` address on a device with Tailscale connected.
+6. Build an Android APK configured for this private host:
+
+   ```powershell
+   .\scripts\build-personal-apk.ps1
+   ```
+
+   Install `client\build\app\outputs\flutter-apk\app-debug.apk` on your phone and keep Tailscale connected when you want it to sync. If you have configured Android release signing, pass `-Release` to build the signed release APK.
+
+Android alarms already synchronized to the phone are scheduled as local notifications and can ring while the phone is offline. Changes made while it is offline sync after Tailscale reconnects. The computer must be online for API access, account changes, and cross-device sync. Laptop browser notifications require the browser tab to remain open; remote push notifications are not configured. Routines are marked missed the next time a client syncs with the backend. Back up the planner data regularly with the in-app account export, and keep the export off the host computer.
+
+Make a consistent database backup from the project root with:
+
+```powershell
+.\scripts\backup-personal.ps1
+```
+
+The script writes a timestamped SQLite snapshot into the ignored `backups` folder. Copy it to a separate drive or device.
+
+To stop the services without deleting the database volume, run:
+
+```powershell
+.\scripts\stop-personal.ps1
+```
+
 For a release APK, configure Android signing in `client/android/app/build.gradle.kts` and point the build at the deployed HTTPS API:
 
 ```powershell
