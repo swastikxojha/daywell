@@ -1,0 +1,8 @@
+.env
+.venv/
+backups/
+daywell.db*
+.pytest_cache/
+**/__pycache__/
+tests/
+requirements-dev.txt

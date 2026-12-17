@@ -1,4 +1,4 @@
-FROM ghcr.io/cirruslabs/flutter:3.50.3 AS build
+FROM plugfox/flutter:3.50.3-web AS build
 WORKDIR /app
 COPY client/pubspec.yaml client/pubspec.lock ./client/
 WORKDIR /app/client

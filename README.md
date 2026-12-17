@@ -50,7 +50,7 @@ This mode keeps the API and SQLite database on your computer while letting your 
    .\scripts\start-personal.ps1
    ```
 
-   On first run, the script creates `.env.personal`, fills in the Tailscale hostname, and generates a private signing secret. Add working `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` values to `.env.personal` (for example, open it with `notepad .env.personal`), then run the script again. SMTP is needed for account verification and password recovery. This private environment file is ignored by Git.
+   On first run, the script creates `.env.personal`, fills in the Tailscale hostname, and generates a private signing secret. Add working `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` values to `.env.personal` (for example, open it with `notepad .env.personal`). SMTP is needed for account verification and password recovery. This private environment file is ignored by Git; the start script warns if SMTP is incomplete.
 
 5. The script builds and starts the API and web app, binds the local gateway only to `127.0.0.1`, and configures Tailscale Serve. Open the printed `https://...ts.net` address on a device with Tailscale connected.
 6. Build an Android APK configured for this private host:
